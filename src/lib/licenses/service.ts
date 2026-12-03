@@ -52,20 +52,23 @@ export async function getLicenseStatus(env: CloudflareEnv): Promise<LicenseStatu
 	return toLicenseStatus(await getOrCreateLicenseSettings(env));
 }
 
+// eagleconnect fork (modified 2026-12-03, see FORK.md): account management is enabled with unlimited seats on every
+// install, licensed or not. Every other entitlement still follows the license exactly as upstream.
+const FORK_ACCOUNTS = { canManageAccounts: true, accountSeatLimit: null } as const;
+
 export async function getLicenseEntitlements(env: CloudflareEnv): Promise<LicenseEntitlements> {
 	try {
 		const status = await getLicenseStatus(env);
-		// Pro adds accounts up to its seat limit; Team is unlimited and also unlocks shared mailboxes.
+		// Upstream: Pro adds accounts up to its seat limit; Team is unlimited and also unlocks shared mailboxes.
 		return {
 			plan: status.plan,
 			canCustomizeBranding: status.active,
-			canManageAccounts: status.active,
 			canShareMailboxes: status.active && status.plan === "team",
-			accountSeatLimit: status.seatLimit,
 			canForwardEmail: status.active,
+			...FORK_ACCOUNTS,
 		};
 	} catch {
-		return { plan: "community", canCustomizeBranding: false, canManageAccounts: false, canShareMailboxes: false, accountSeatLimit: 0, canForwardEmail: false };
+		return { plan: "community", canCustomizeBranding: false, canShareMailboxes: false, canForwardEmail: false, ...FORK_ACCOUNTS };
 	}
 }
 

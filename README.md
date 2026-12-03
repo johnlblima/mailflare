@@ -1,5 +1,6 @@
 <img src="public/icon-192.png" alt="Mailflare" width="96" />
 
+> **Fork eagleconnect:** versão modificada do original (contas sem limite de licença). Mudanças e datas em [FORK.md](FORK.md).
 
 # Mailflare
 
