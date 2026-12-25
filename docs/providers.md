@@ -15,6 +15,10 @@ Your mail data stays in your own database and file storage. DNS stays on Cloudfl
 - [Resend](provider-resend.md)
 - [Amazon SES](provider-ses.md)
 
+### Other providers (plugins)
+
+A mail service that is not listed here is a plugin. List it in `mailflare.config.json` and it appears by name in the **Receive mail with** and **Send mail with** lists, on the domain page and in the API (`receivingProvider`, `sendingProvider`). Its **Setup** button, check line, inbound address (`/api/inbound/<provider>`) and events address (`/api/provider-events/<provider>`) come with it. It is set up by environment variables only. Naming a provider that is not in the build is refused with a 400. `GET /api/mail-providers` lists what the build has. To write one, see [Releasing a plugin](releasing-a-plugin.md#a-mail-service-a-database-or-file-storage).
+
 ## Set up a provider
 
 1. Open **Admin → Domains** and expand the domain.
@@ -46,7 +50,7 @@ An unselected provider that still has configuration shows **Clean up**. Each pro
 | Area | Resend and SES |
 | --- | --- |
 | Routing rules | Reject rules drop the message; domain forward rules do nothing. Other rules, spam filtering and webhooks work. |
-| Large attachments | Sent directly within the admin's limit; over 20 MB they become download links. (Cloudflare switches to links to stay under 5 MiB.) The limit can reach 50 MB on Docker; 25 MB on Workers. |
+| Large attachments | Sent directly while the encoded message fits the admin's direct-attach limit (20 MB by default, at most 25 MB; Cloudflare itself allows 25 MiB); larger files become download cards. The admin's limit (100 MB by default) caps uploads. |
 | Incoming size | Over 25 MiB or the attachment limits: dropped |
 
 ## Related

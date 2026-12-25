@@ -1,34 +1,43 @@
 # Fork eagleconnect do Mailflare
 
-Versão modificada do [Mailflare](https://github.com/hieunc229/mailflare) (Copyright (C) 2026 Hieu Nguyen), mantida por
-AJN Tech - John Lima para o e-mail `@eagleconnect.com.br`. Distribuída sob a mesma licença,
-[GNU AGPL-3.0](LICENSE); o código-fonte desta versão é este repositório (branch `eagleconnect`).
+Versão modificada do [Mailflare](https://github.com/coworkinc/mailflare) (antes `hieunc229/mailflare`; Copyright (C) 2026
+Hieu Nguyen), mantida por AJN Tech - John Lima para o e-mail `@eagleconnect.com.br`. Distribuída sob a mesma licença,
+[GNU AGPL-3.0](LICENSE); o código-fonte desta versão é este repositório (branch `eagleconnect`). Os aplicativos e plugins
+(e-mail, agenda, drive...) são os oficiais, sem modificação, baixados no build de `github.com/coworkinc/plugin-<id>` nas
+versões exatas do `mailflare.config.json`.
 
 ## Modificações (AGPL-3.0, seção 5a)
 
 | Data | Arquivo | O que mudou |
 | --- | --- | --- |
-| 2026-12-03 | `src/lib/licenses/service.ts` | `getLicenseEntitlements()`: gestão de contas ligada e **sem limite de contas** em qualquer instalação, com ou sem licença. As demais permissões (marca própria, caixas compartilhadas, encaminhamento) seguem a licença como no original. |
+| 2026-12-03, 2026-12-25 | `src/lib/licenses/service.ts` | `getLicenseEntitlements()`: gestão de contas ligada e **sem limite de contas** em qualquer instalação, com ou sem licença. As demais permissões (marca própria, caixas compartilhadas, encaminhamento) seguem a licença como no original. Em 25/12 a mudança virou a função `withForkAccounts()`, que envolve o resultado do original sem alterar as linhas dele. |
 | 2026-12-03 | `tests/fork-unlimited-accounts.test.mjs` | Teste da mudança acima. |
-| 2026-12-03 | `tests/account-alias-selection.test.mjs`, `tests/mailbox-settings-management.test.mjs` | Os 3 testes do original que verificavam a trava de licença para contas passam a verificar o comportamento do fork (autorização de admin continua exigida). |
+| 2026-12-03, 2026-12-25 | `tests/account-alias-selection.test.mjs` | Os 2 testes do original que verificavam a trava de licença para contas passam a verificar o comportamento do fork (autorização de admin continua exigida), inclusive os planos Team (20 contas) e Business da 0.6.2. |
+| 2026-12-25 | `tests/fork-mailbox-settings.test.mjs`, `tests/fork-expected-failures.txt` | O teste das caixas de outras contas foi para o repositório do app de e-mail (`plugin-app-email`), que não é nosso: ele fica na lista de falhas esperadas e o comportamento do fork é verificado aqui. Substitui a mudança de 2026-12-03 em `tests/mailbox-settings-management.test.mjs`, arquivo que o original removeu. |
+| 2026-12-03 | `README.md`, `FORK.md` | Aviso de versão modificada e este registro. |
 
-Base: commit `4bfd814` do original (versão 0.5.7).
+## Base
 
-## Estado dos testes na base
+| Data | Original | Commit |
+| --- | --- | --- |
+| 2026-12-25 | 0.6.5 + 3 commits (versões corrigidas dos apps e acerto de testes) | `6bd59fee` |
+| 2026-12-03 | 0.5.7 | `4bfd8143` |
 
-No commit `4bfd814` o original já tem **3 erros de `tsc`** (`DomainDnsDetails.tsx`, `mcp/admin-tools.ts`) e **17 testes
-falhando** (o workflow "Checks" do original está vermelho desde 18/11/2026). O fork não acrescenta nenhum: a conferência
-roda o `tsc` e a suíte com e sem as mudanças e compara as listas.
+## Testes
+
+O original costuma ter falhas próprias. A conferência roda `tsc`, testes (do núcleo e dos plugins) e lint duas vezes, com
+e sem as nossas mudanças, e só aprova se o fork não acrescentar nenhuma falha além das de `tests/fork-expected-failures.txt`.
 
 ## Branches
 
-- `main`: espelho do original (só recebe `git merge upstream/main`).
-- `eagleconnect`: a nossa versão (padrão do repositório). Para trazer novidades do original:
+- `main`: espelho do original (só recebe `git merge --ff-only upstream/main`).
+- `eagleconnect`: a nossa versão (padrão do repositório). Cada atualização é um merge de `main`, nunca rebase:
 
 ```bash
-git fetch upstream
+git remote set-url upstream https://github.com/coworkinc/mailflare.git
+git fetch upstream --tags
 git checkout main && git merge --ff-only upstream/main && git push origin main
-git checkout eagleconnect && git merge main   # conferir FORK.md e o teste depois do merge
+git checkout -b upgrade-vX.Y.Z eagleconnect && git merge --no-ff main   # preservar as modificações da tabela acima
 ```
 
 ## Imagem e implantação

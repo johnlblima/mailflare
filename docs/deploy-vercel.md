@@ -16,7 +16,7 @@ The app does not start until all of these are set. It lists what is missing.
 
 ## Deploy
 
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fhieunc229%2Fmailflare&env=CRON_SECRET&envDescription=See%20docs%2Fdeploy-vercel.md&envLink=https%3A%2F%2Fgithub.com%2Fhieunc229%2Fmailflare%2Fblob%2Fmain%2Fdocs%2Fdeploy-vercel.md)
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fcoworkinc%2Fmailflare&env=CRON_SECRET&envDescription=See%20docs%2Fdeploy-vercel.md&envLink=https%3A%2F%2Fgithub.com%2Fcoworkinc%2Fmailflare%2Fblob%2Fmain%2Fdocs%2Fdeploy-vercel.md)
 
 1. Import the repository and set the variables. `vercel.json` sets the build command, queue consumer and daily cron jobs.
 2. Add the [database](#database) and [storage](#storage), then redeploy.
@@ -52,7 +52,7 @@ Choose one:
 
 > **Warning: check the [Blob Hobby limits](https://vercel.com/docs/vercel-blob/usage-and-pricing).** 1 GB, 10,000 simple and 2,000 advanced operations a month. Each stored file is an advanced operation and each message stores several, so a few hundred messages can use the month. Over a limit, you lose Blob for 30 days and mail stops.
 
-An S3 or B2 bucket wins over Blob. Changing storage does not move existing files.
+Unless `MAILFLARE_STORAGE` names one (`vercel-blob`, `s3`, `backblaze` or a plugin), an S3 or B2 bucket wins over Blob. Changing storage does not move existing files.
 
 ### Bucket CORS
 
@@ -127,6 +127,10 @@ Redeploy an older relay: only the current one delivers messages over 4 MB.
 
 Use Resend or SES per domain, `SMTP_URL`, or `CF_ACCOUNT_ID` with `CF_TOKEN`. See [sending mail](deploy-docker.md#sending-mail).
 
+## Single sign-on
+
+Optional sign-in through your own OpenID Connect provider. Set the `COWORKINC_OIDC_*` variables; see [single sign-on](single-sign-on.md).
+
 ## AI assistant
 
 - Set `AI_BASE_URL`, `AI_API_KEY` and `AI_MODEL`.
@@ -150,7 +154,7 @@ Add `INBOUND_WEBHOOK_SECRET`, `SMOKE_TO` and `SMOKE_API_KEY` to also test delive
 | --- | --- |
 | Live updates | None; lists refresh every 30 seconds. Web Push works with `VAPID_*`. |
 | API requests | 4.5 MB. The web app works around it; REST, MCP and JMAP clients cannot. JMAP uploads: 4 MB. |
-| Attachments | 25 MB per message |
+| Attachments | Up to the 100 MB admin cap, uploaded in parts; files too large for the message go as download cards |
 | IMAP import | Not available; import `.eml`, `.mbox` or Google Takeout files |
 | Rate limits | Counted per instance if the database or Redis is unreachable |
 | Vercel Blob | No custom metadata (an unnamed JMAP upload loses its name); abandoned Drive uploads expire on Vercel's schedule |

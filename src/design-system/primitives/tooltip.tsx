@@ -12,7 +12,7 @@ import { getTooltipPosition } from "./tooltip-utils";
  * @example
  * <Tooltip label="Archive"><IconButton aria-label="Archive">…</IconButton></Tooltip>
  */
-export function Tooltip({ label, children, className, placement = "auto" }: TooltipProps) {
+export function Tooltip({ label, children, className, placement = "auto", closeOnClick = true, keepWrapper = false }: TooltipProps) {
 	const [open, setOpen] = useState(false);
 	const [position, setPosition] = useState<TooltipPosition | null>(null);
 	const triggerRef = useRef<HTMLSpanElement>(null);
@@ -45,7 +45,7 @@ export function Tooltip({ label, children, className, placement = "auto" }: Tool
 		};
 	}, [label, open, placement]);
 
-	if (!label) return children
+	if (!label && !keepWrapper) return children
 
 	return (
 		<span
@@ -55,10 +55,10 @@ export function Tooltip({ label, children, className, placement = "auto" }: Tool
 			onBlurCapture={() => setOpen(false)}
 			onMouseEnter={() => setOpen(true)}
 			onMouseLeave={() => setOpen(false)}
-			onClickCapture={() => setOpen(false)}
+			onClickCapture={() => setOpen(!closeOnClick)}
 		>
 			{children}
-			{open && typeof document !== "undefined" &&
+			{open && !!label && typeof document !== "undefined" &&
 				createPortal(
 					<span
 						ref={tooltipRef}

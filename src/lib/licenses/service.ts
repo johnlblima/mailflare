@@ -4,7 +4,7 @@ import { getDb } from "@/db";
 import { licenseSettings } from "@/db/schema";
 import { LICENSE_PRODUCT_IDS } from "./constants";
 import { callPaymugLicenseApi } from "./paymug";
-import type { LicenseEntitlements, LicensePlan, LicenseStatus, PaymugLicenseAction } from "./types";
+import type { LicenseEntitlements, LicensePlan, LicenseStatus, PaymugLicenseAction, PaymugLicenseResponse } from "./types";
 import { hashLicenseKey, normalizeLicensePlan, parseFeatures } from "./utils";
 
 const LICENSE_SETTINGS_ID = "default";
@@ -34,12 +34,13 @@ async function getOrCreateLicenseSettings(env: CloudflareEnv) {
 }
 
 function toLicenseStatus(settings: typeof licenseSettings.$inferSelect): LicenseStatus {
-	const active = settings.state === "active" && (settings.plan === "pro" || settings.plan === "team");
+	const active = settings.state === "active" && (settings.plan === "pro" || settings.plan === "team" || settings.plan === "business");
 	return {
 		plan: active ? settings.plan : "community",
 		state: settings.state,
 		features: parseFeatures(settings.features),
-		seatLimit: active && settings.plan === "pro" ? settings.seatLimit : null,
+		// Business is unlimited; the others follow the seats Paymug reported (Team: 20).
+		seatLimit: active && settings.plan !== "business" ? settings.seatLimit : null,
 		instanceId: settings.instanceId,
 		instanceUrl: settings.instanceUrl,
 		active,
@@ -52,23 +53,27 @@ export async function getLicenseStatus(env: CloudflareEnv): Promise<LicenseStatu
 	return toLicenseStatus(await getOrCreateLicenseSettings(env));
 }
 
-// eagleconnect fork (modified 2026-12-03, see FORK.md): account management is enabled with unlimited seats on every
-// install, licensed or not. Every other entitlement still follows the license exactly as upstream.
-const FORK_ACCOUNTS = { canManageAccounts: true, accountSeatLimit: null } as const;
+// eagleconnect fork (modified 2026-12-03 and 2026-12-25, see FORK.md): account management is enabled with unlimited seats
+// on every install, licensed or not. Every other entitlement still follows the license exactly as upstream. The upstream
+// object literals stay untouched inside the wrapper, so upstream changes to them merge cleanly.
+function withForkAccounts(entitlements: LicenseEntitlements): LicenseEntitlements {
+	return { ...entitlements, canManageAccounts: true, accountSeatLimit: null };
+}
 
 export async function getLicenseEntitlements(env: CloudflareEnv): Promise<LicenseEntitlements> {
 	try {
 		const status = await getLicenseStatus(env);
-		// Upstream: Pro adds accounts up to its seat limit; Team is unlimited and also unlocks shared mailboxes.
-		return {
+		// Pro and Team add accounts up to their seat limit; Business is unlimited. Team and Business also unlock shared mailboxes.
+		return withForkAccounts({
 			plan: status.plan,
 			canCustomizeBranding: status.active,
-			canShareMailboxes: status.active && status.plan === "team",
+			canManageAccounts: status.active,
+			canShareMailboxes: status.active && (status.plan === "team" || status.plan === "business"),
+			accountSeatLimit: status.seatLimit,
 			canForwardEmail: status.active,
-			...FORK_ACCOUNTS,
-		};
+		});
 	} catch {
-		return { plan: "community", canCustomizeBranding: false, canShareMailboxes: false, canForwardEmail: false, ...FORK_ACCOUNTS };
+		return withForkAccounts({ plan: "community", canCustomizeBranding: false, canManageAccounts: false, canShareMailboxes: false, accountSeatLimit: 0, canForwardEmail: false });
 	}
 }
 
@@ -86,25 +91,42 @@ async function updateLicenseFromPaymug(
 	}
 
 
-	const expectedPlan = action === "activate"
+	const storedPlan = action === "activate"
 		? requestedPlan
-		: settings.plan === "pro" || settings.plan === "team"
+		: settings.plan === "pro" || settings.plan === "team" || settings.plan === "business"
 			? settings.plan
 			: null;
-	if (!expectedPlan) throw new Error("Choose the license product to activate");
+	if (!storedPlan) throw new Error("Choose the license product to activate");
 
-	const result = await callPaymugLicenseApi(
-		action,
-		action === "deactivate"
-			? { productId: LICENSE_PRODUCT_IDS[expectedPlan], instanceId: settings.instanceId }
-			: {
-					licenseKey,
-					productId: LICENSE_PRODUCT_IDS[expectedPlan],
-					instanceId: settings.instanceId,
-					instanceUrl: action === "activate" ? instanceUrl : settings.instanceUrl ?? instanceUrl,
-					appVersion: packageJson.version,
-				},
-	);
+	// Installs activated before Business existed stored "team" for the product that is now Business,
+	// so a stored Team plan is checked against both products. The one Paymug accepts wins.
+	const candidates: Exclude<LicensePlan, "community">[] = action !== "activate" && storedPlan === "team" ? ["team", "business"] : [storedPlan];
+	let expectedPlan = candidates[0];
+	let result: PaymugLicenseResponse | undefined;
+	let lastError: unknown;
+	for (const candidate of candidates) {
+		try {
+			const attempt = await callPaymugLicenseApi(
+				action,
+				action === "deactivate"
+					? { productId: LICENSE_PRODUCT_IDS[candidate], instanceId: settings.instanceId }
+					: {
+							licenseKey,
+							productId: LICENSE_PRODUCT_IDS[candidate],
+							instanceId: settings.instanceId,
+							instanceUrl: action === "activate" ? instanceUrl : settings.instanceUrl ?? instanceUrl,
+							appVersion: packageJson.version,
+						},
+			);
+			expectedPlan = candidate;
+			result = attempt;
+			const accepted = action === "deactivate" ? attempt.state === "deactivated" : attempt.valid && attempt.state === "active";
+			if (accepted) break;
+		} catch (error) {
+			lastError = error;
+		}
+	}
+	if (!result) throw lastError;
 	const now = new Date();
 	const db = getDb(env);
 

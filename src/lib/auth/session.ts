@@ -1,5 +1,6 @@
 import { and, eq, gt, isNotNull, ne } from "drizzle-orm";
 import { newId } from "@/lib/ids";
+import { decodeSessionCookie } from "@/lib/auth/session-cookie-utils";
 import { getDb } from "@/db";
 import { agentSendApprovals, apiKeys, sessions, users } from "@/db/schema";
 
@@ -38,12 +39,35 @@ export async function getUserFromSession(
 	env: CloudflareEnv,
 	token: string | undefined,
 ): Promise<typeof users.$inferSelect | null> {
-	const session = await getSessionFromToken(env, token);
-	if (!session) return null;
-	// Same reason as below: `disabled` must be seen as soon as another admin writes it.
+	if (!token) return null;
+	// Read the session and current account together on the primary so revocation and
+	// account changes are visible immediately.
 	const db = getDb({ DB: env.DB_PRIMARY ?? env.DB });
-	const [user] = await db.select().from(users).where(eq(users.id, session.userId)).limit(1);
-	return user ?? null;
+	const tokenHash = await hashSessionToken(token);
+	const [result] = await db.select({ user: users })
+		.from(sessions)
+		.innerJoin(users, eq(users.id, sessions.userId))
+		.where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())))
+		.limit(1);
+	return result?.user ?? null;
+}
+
+/** The account and session id a realtime socket is opened with, in one read of the primary. */
+export async function getUserAndSessionId(
+	env: CloudflareEnv,
+	token: string | undefined,
+): Promise<{ user: typeof users.$inferSelect; sessionId: string } | null> {
+	if (!token) return null;
+	// Authentication always reads the primary: a read-replica session could still honor a
+	// session another device just revoked — no bookmark covers other clients' writes.
+	const db = getDb({ DB: env.DB_PRIMARY ?? env.DB });
+	const tokenHash = await hashSessionToken(token);
+	const [result] = await db.select({ user: users, sessionId: sessions.id })
+		.from(sessions)
+		.innerJoin(users, eq(users.id, sessions.userId))
+		.where(and(eq(sessions.tokenHash, tokenHash), gt(sessions.expiresAt, new Date())))
+		.limit(1);
+	return result ?? null;
 }
 
 export async function getSessionFromToken(
@@ -100,5 +124,5 @@ export function getSessionTokenFromRequestHeaders(request: Request): string | un
 	if (authorization?.startsWith("Bearer ")) return authorization.slice(7).trim() || undefined;
 	const cookie = request.headers.get("Cookie") ?? "";
 	const match = cookie.match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([^;]+)`));
-	return match ? decodeURIComponent(match[1]) : undefined;
+	return decodeSessionCookie(match?.[1]);
 }

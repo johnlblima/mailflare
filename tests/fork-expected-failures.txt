@@ -1,0 +1,3 @@
+# Testes do original (e dos plugins, que vêm de repositórios próprios) que falham DE PROPÓSITO no fork eagleconnect,
+# porque verificam a trava de licença que o fork remove. Um nome por linha. Ver FORK.md.
+administrative mailbox settings preserve the account license requirement

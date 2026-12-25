@@ -7,9 +7,9 @@ Counts are regex matches over `src/` (excluding `db`, `lib/i18n`, `lib/migration
 | Area | Finding |
 | --- | --- |
 | Framework | Next.js 16 App Router, React 19; built with vinext (Vite) for Workers, `next build` for Node and Vercel |
-| Styling | Tailwind CSS 4.3, CSS-first (`src/app/globals.css`, 524 lines); one SCSS file (`components/agent/style.scss`) |
+| Styling | Tailwind CSS 4.3, CSS-first (`src/app/globals.css`, 524 lines); one component CSS file (`components/agent/style.css`) |
 | Components | shadcn-style files in `src/components/ui/` (`components.json`, new-york); Radix (dialog, dropdown-menu, label, select, slot); `cva`, `clsx`, `tailwind-merge` via `cn()` |
-| Icons | Hugeicons wrapped by `components/icons.tsx` (153 importers, no other direct import) |
+| Icons | Phosphor icons exposed through `@/components/icons` |
 | Toasts | `react-hot-toast`, 11 importers, 4 separate `<Toaster>` mounts |
 | Repo | Single package; `package-lock.json` and `yarn.lock` both present; CI uses npm |
 | Lint | Oxlint through `vp lint` (`lint.config.ts`), run in CI (`checks.yml`). No Stylelint, no pre-commit hook |
@@ -89,7 +89,7 @@ Data colors, **not** design tokens (leave as is): `lib/avatar-colors.ts`, `lib/f
 
 ## 3. Typography
 
-- Family: Geist Sans everywhere (`body`, `pre`, `.text`). `font-mono` (20) uses the Tailwind default because the theme key is `--no-font-mono`.
+- Family: system font (`--font-sans`) everywhere (`body`, `pre`, `.text`). `font-mono` (20) uses the Tailwind default because the theme key is `--no-font-mono`.
 - Sizes: sm 836, xs 411, 2xl 46, base 45, 3xl 32, lg 27, xl 22, 4xl–7xl 5. Arbitrary: 11px 18, 10px 9, 15px 5, 12px 3 (same as xs), 9px 3, 13px 2.
 - Weights: medium 324, semibold 200, normal 19, bold 1.
 - Line height: `leading-5` 55, 6 9, none 6, 4 5, others ≤3. Tracking: wide 26, tight 5.

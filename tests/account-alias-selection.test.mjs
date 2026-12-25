@@ -57,7 +57,7 @@ async function fixture(t, { rules = [], failAddress, slowAddress } = {}) {
 			('pending', 'admin', 'pending.test', 'zone-pending', 'pending', 1),
 			('foreign', 'other', 'foreign.test', 'zone-foreign', 'active', 1);
 		INSERT INTO license_settings (id, instance_id, plan, state, features, updated_at)
-			VALUES ('default', 'test-instance', 'team', 'active', '[]', 1);
+			VALUES ('default', 'test-instance', 'business', 'active', '[]', 1);
 	`);
 	database.db.prepare("INSERT INTO api_keys (id, user_id, name, prefix, key_hash, key_sha256, scopes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
 		.run("key", "admin", "Test", key.prefix, key.hash, key.sha256, '["accounts"]', 1);
@@ -186,10 +186,10 @@ test("mailbox and alias conflicts include normalized primary addresses", async (
 		INSERT INTO mailbox_aliases (id, mailbox_id, domain_id, local_part, created_at) VALUES ('alias', 'existing', 'one', 'support', 1);
 	`);
 	for (const input of [
-		{ aliases: [{ domainId: "two", localPart: "s.a.l.e.s+tag" }] },
+		{ aliases: [{ domainId: "two", localPart: "s.a.l.e.s" }] },
 		{ aliases: [{ domainId: "one", localPart: "SUPPORT" }] },
 		{ username: "support" },
-		{ username: "s.u.p.p.o.r.t+tag" },
+		{ username: "s.u.p.p.o.r.t" },
 	]) assert.equal((await f.post("dashboard", { useAllDomains: false, ...input })).status, 409);
 	assert.equal(f.calls.length, 0);
 	assert.equal(f.database.db.prepare("SELECT count(*) AS count FROM users").get().count, 2);
@@ -243,15 +243,17 @@ test("account creation still enforces admin authorization; any license state cre
 	assert.equal((await f.post("dashboard", { username: "unlicensed-dashboard" })).status, 201);
 });
 
-// eagleconnect fork (see FORK.md): seat limits of a Pro license no longer cap accounts.
-test("a Pro seat limit no longer caps account creation", async (t) => {
+// eagleconnect fork (see FORK.md): the seat limits of Pro and Team licenses no longer cap accounts.
+test("Pro and Team seat limits no longer cap account creation", async (t) => {
 	const f = await fixture(t);
 	const users = () => f.database.db.prepare("SELECT count(*) AS count FROM users WHERE disabled = 0").get().count;
 	f.database.db.exec(`UPDATE license_settings SET plan = 'pro', seat_limit = ${users()}`);
 	assert.equal((await f.post("api", { username: "seat-one" })).status, 201, "no seat left upstream");
 	assert.equal((await f.post("api", { username: "seat-two" })).status, 201);
 	f.database.db.exec("UPDATE license_settings SET plan = 'team', seat_limit = 1");
-	assert.equal((await f.post("api", { username: "seat-three" })).status, 201);
+	assert.equal((await f.post("api", { username: "seat-three" })).status, 201, "team keeps its seat limit upstream");
+	f.database.db.exec("UPDATE license_settings SET plan = 'business', seat_limit = 1");
+	assert.equal((await f.post("api", { username: "seat-four" })).status, 201);
 });
 
 for (const separateDomains of [false, true]) {
