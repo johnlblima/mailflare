@@ -1,3 +1,6 @@
+"use client";
+
+// eagleconnect fork (modified 2026-12-25, see FORK.md): "use client" added; without it the Node/Docker build of 0.6.5 fails.
 import { useSyncExternalStore } from "react";
 
 // A modal that owns a full-size layer (the settings modal) registers it here. Any dialog opened
