@@ -15,7 +15,9 @@ COPY package.json package-lock.json mailflare.config.json* ./
 COPY src/plugins/sdk/package.json ./src/plugins/sdk/package.json
 RUN npm ci --ignore-scripts && npm rebuild better-sqlite3
 # The plugins are downloaded into packages/plugin-<id> and linked into node_modules.
-COPY scripts/fetch-plugins.mjs scripts/fetch-plugins-utils.mjs scripts/resolve-plugins-utils.mjs scripts/plugin-migration-files.mjs ./scripts/
+# eagleconnect fork (modified 2026-12-25, see FORK.md): upstream 0.6.5 left out plugin-version-prompt-utils.mjs, which
+# fetch-plugins.mjs imports, so the image did not build.
+COPY scripts/fetch-plugins.mjs scripts/fetch-plugins-utils.mjs scripts/plugin-version-prompt-utils.mjs scripts/resolve-plugins-utils.mjs scripts/plugin-migration-files.mjs ./scripts/
 COPY src/lib/plugins/migration-sql.mjs ./src/lib/plugins/migration-sql.mjs
 # A mirror for plugin repositories (default: github.com), for builds that cannot reach GitHub.
 ARG MAILFLARE_PLUGIN_REPOSITORY_BASE

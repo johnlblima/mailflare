@@ -14,6 +14,7 @@ versões exatas do `mailflare.config.json`.
 | 2026-12-03 | `tests/fork-unlimited-accounts.test.mjs` | Teste da mudança acima. |
 | 2026-12-03, 2026-12-25 | `tests/account-alias-selection.test.mjs` | Os 2 testes do original que verificavam a trava de licença para contas passam a verificar o comportamento do fork (autorização de admin continua exigida), inclusive os planos Team (20 contas) e Business da 0.6.2. |
 | 2026-12-25 | `tests/fork-mailbox-settings.test.mjs`, `tests/fork-expected-failures.txt` | O teste das caixas de outras contas foi para o repositório do app de e-mail (`plugin-app-email`), que não é nosso: ele fica na lista de falhas esperadas e o comportamento do fork é verificado aqui. Substitui a mudança de 2026-12-03 em `tests/mailbox-settings-management.test.mjs`, arquivo que o original removeu. |
+| 2026-12-25 | `Dockerfile` | Copia `scripts/plugin-version-prompt-utils.mjs` antes de baixar os plugins: a 0.6.5 do original esqueceu esse arquivo e a imagem não era construída. Remover quando o original corrigir. |
 | 2026-12-03 | `README.md`, `FORK.md` | Aviso de versão modificada e este registro. |
 
 ## Base
